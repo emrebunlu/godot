@@ -396,7 +396,12 @@ Error OS_AppleEmbedded::shell_open(const String &p_uri) {
 String OS_AppleEmbedded::get_user_data_dir(const String &p_user_dir) const {
 	static String ret;
 	if (ret.is_empty()) {
+#ifdef TVOS_ENABLED
+		// tvOS apps can't write to Documents; Caches is the only writable place.
+		NSArray *paths = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES);
+#else
 		NSArray *paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
+#endif
 		if (paths && [paths count] >= 1) {
 			ret.append_utf8([[paths firstObject] UTF8String]);
 		}
