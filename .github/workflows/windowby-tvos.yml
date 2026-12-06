@@ -7,7 +7,7 @@
 #   Godot'nun kendi CI iş akışları bu dalda silindi (yalnız bu çalışsın).
 # Çıktılar (Release "windowby-tvos-<kısa sha>"):
 #   tvos.zip                    tvOS dışa aktarma şablonu (Xcode projesi + libgodot.tvos.{debug,release}.xcframework, cihaz arm64)
-#                               Metal + OpenGL ES (opengl3=yes: projenin Compatibility renderer'ı için)
+#                               Metal + OpenGL ES (opengl3=yes: projenin Compatibility renderer'ı için); + simülatör (arm64, release)
 #   godot-editor-windows.zip    Windows editörü (4.8.dev). Şablon: %APPDATA%\Godot\export_templates\<editörün sürümü>\tvos.zip
 name: windowby-tvos
 on:
@@ -31,6 +31,8 @@ jobs:
       - name: tvOS şablonları
         run: |
           scons platform=tvos target=template_debug arch=arm64 opengl3=yes metal=yes -j$(sysctl -n hw.ncpu)
+          # tvOS Simülatörü (Apple işlemcili bulut Mac, arm64): Metal yok, OpenGL ES ile; xcframework'ün simülatör dilimine girer
+          scons platform=tvos target=template_release arch=arm64 simulator=yes opengl3=yes -j$(sysctl -n hw.ncpu)
           scons platform=tvos target=template_release arch=arm64 opengl3=yes metal=yes production=yes generate_bundle=yes -j$(sysctl -n hw.ncpu)
           ls -la bin
       - run: cp bin/godot_tvos.zip tvos.zip
