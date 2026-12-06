@@ -489,6 +489,25 @@ String EditorExportPlatformTVOS::_process_config_file_line(const Ref<EditorExpor
 
 	String strnew;
 
+	// The shared Xcode template carries an iOS launch storyboard, which Xcode refuses for a tvOS
+	// target ("iOS storyboards do not support target device type tv"): turn it into an Apple TV one.
+	if (p_line.contains("targetRuntime=\"iOS.CocoaTouch\"")) {
+		return p_line.replace("com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB", "com.apple.InterfaceBuilder.AppleTV.Storyboard").replace("targetRuntime=\"iOS.CocoaTouch\"", "targetRuntime=\"AppleTV\"") + "\n";
+	}
+	if (p_line.contains("<device id=\"retina6_1\"")) {
+		return "    <device id=\"appleTV\" appearance=\"light\"/>\n";
+	}
+	if (p_line.contains("<deployment identifier=\"iOS\"/>")) {
+		return p_line.replace("identifier=\"iOS\"", "identifier=\"tvOS\"") + "\n";
+	}
+	String line = p_line;
+	if (line.contains("width=\"414\" height=\"896\"")) {
+		line = line.replace("width=\"414\" height=\"896\"", "width=\"1920\" height=\"1080\"");
+		if (!line.contains("$")) {
+			return line + "\n";
+		}
+	}
+
 	// Supported Destinations
 	if (p_line.contains("$targeted_device_family")) {
 		strnew += p_line.replace("$targeted_device_family", "3") + "\n";
@@ -536,7 +555,9 @@ String EditorExportPlatformTVOS::_process_config_file_line(const Ref<EditorExpor
 			}
 		}
 
-		strnew += p_line.replace("$launch_screen_image_mode", value) + "\n";
+		strnew += line.replace("$launch_screen_image_mode", value).replace("$launch_screen_image_file_name", launch_screen_image_file_name) + "\n";
+	} else if (p_line.contains("$launch_screen_image_file_name")) {
+		strnew += line.replace("$launch_screen_image_file_name", launch_screen_image_file_name) + "\n";
 	} else if (p_line.contains("$launch_screen_background_color")) {
 		bool use_custom = p_preset->get("storyboard/use_custom_bg_color");
 		Color color = use_custom ? p_preset->get("storyboard/custom_bg_color") : get_project_setting(p_preset, "application/boot_splash/bg_color");
