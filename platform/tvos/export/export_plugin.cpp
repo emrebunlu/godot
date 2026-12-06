@@ -500,6 +500,11 @@ String EditorExportPlatformTVOS::_process_config_file_line(const Ref<EditorExpor
 	if (p_line.contains("<deployment identifier=\"iOS\"/>")) {
 		return p_line.replace("identifier=\"iOS\"", "identifier=\"tvOS\"") + "\n";
 	}
+	// visionOS-only Info.plist placeholders in the shared template (the iOS exporter blanks them too);
+	// left as is they make the property list unreadable for Xcode.
+	if (p_line.contains("$hand_tracking_usage_description") || p_line.contains("$accessory_tracking_usage_description")) {
+		return p_line.replace("$hand_tracking_usage_description", "").replace("$accessory_tracking_usage_description", "") + "\n";
+	}
 	String line = p_line;
 	if (line.contains("width=\"414\" height=\"896\"")) {
 		line = line.replace("width=\"414\" height=\"896\"", "width=\"1920\" height=\"1080\"");
