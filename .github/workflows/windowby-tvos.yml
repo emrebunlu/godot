@@ -1,0 +1,63 @@
+# Windowby tvOS derlemesi — herkese açık Godot çatalında (emrebunlu/godot, dal windowby-tvos) .github/workflows/windowby-tvos.yml
+# olarak durur (6 Ara 2026, Emre onayıyla açıldı). Açık depoda GitHub Actions ücretsiz (macOS dahil). Bu dosya kaynak kopyadır.
+# Dal içeriği: godotengine/godot PR #118332 (stuartcarnie, 791c358 "feat: tvOS platform support", master 9ba32b09 tabanlı)
+#   + AI-Zero/godot tvos-fixes: af365eb4 (xcframework yer tutucuları), 06a75bf1 (Swift modülü), 4f104cc6 (user:// Caches'te)
+#   + salernoelia/godot 9031b6fc (Siri Remote -> ok/Enter/Escape/Space tuşları; Menü bırakılınca GO_BACK ya da UIKit'e çıkış)
+#   Alınmayanlar: fcfd4bc0 (Brand Assets simgeleri) ve 12eaae33 (Info.plist yetenekleri) — PR'ın yeni sürümünde zaten var.
+#   Godot'nun kendi CI iş akışları bu dalda silindi (yalnız bu çalışsın).
+# Çıktılar (Release "windowby-tvos-<kısa sha>"):
+#   tvos.zip                    tvOS dışa aktarma şablonu (Xcode projesi + libgodot.tvos.{debug,release}.xcframework, cihaz arm64)
+#                               Metal + OpenGL ES (opengl3=yes: projenin Compatibility renderer'ı için)
+#   godot-editor-windows.zip    Windows editörü (4.8.dev). Şablon: %APPDATA%\Godot\export_templates\<editörün sürümü>\tvos.zip
+name: windowby-tvos
+on:
+  workflow_dispatch:
+  push:
+    branches: [windowby-tvos]
+
+concurrency:
+  group: windowby-tvos
+  cancel-in-progress: true
+
+jobs:
+  tvos-templates:
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode (en yeni)
+        run: x=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1); sudo xcode-select -s "$x"; xcodebuild -version; xcodebuild -showsdks | grep -i tvos
+      - run: python3 -m pip install --break-system-packages scons || python3 -m pip install scons
+      - name: tvOS şablonları
+        run: |
+          scons platform=tvos target=template_debug arch=arm64 opengl3=yes metal=yes -j$(sysctl -n hw.ncpu)
+          scons platform=tvos target=template_release arch=arm64 opengl3=yes metal=yes production=yes generate_bundle=yes -j$(sysctl -n hw.ncpu)
+          ls -la bin
+      - run: cp bin/godot_tvos.zip tvos.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: tvos-templates, path: tvos.zip }
+
+  windows-editor:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install scons
+      - name: Windows editörü
+        run: scons platform=windows target=editor production=yes arch=x86_64 -j4
+      - run: Compress-Archive -Path bin\*.exe -DestinationPath godot-editor-windows.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: godot-editor-windows, path: godot-editor-windows.zip }
+
+  release:
+    needs: [tvos-templates, windows-editor]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tag="windowby-tvos-${GITHUB_SHA::8}"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" \
+            --notes "Windowby tvOS build: tvOS export template (tvos.zip) + Windows editor. Based on godotengine/godot PR #118332." \
+            tvos-templates/tvos.zip godot-editor-windows/godot-editor-windows.zip
